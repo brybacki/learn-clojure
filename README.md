@@ -66,25 +66,28 @@ Use `:reload` after editing a file to pick up changes.
 1. Install the [Calva](https://marketplace.visualstudio.com/items?itemName=betterthantomorrow.calva) extension.
 2. Open this folder in VS Code.
 3. Run **Calva: Start a Project REPL and Connect (aka Jack-In)**
-   (`Ctrl+Alt+C Ctrl+Alt+J`, or from the command palette).
+   (`Ctrl+Option+C Ctrl+Option+J` on macOS, `Ctrl+Alt+C Ctrl+Alt+J` elsewhere,
+   or from the command palette).
 4. Pick **deps.edn** as the project type. When asked for aliases, select
    `:nrepl` or none. Calva injects its own nREPL dependencies either way.
 5. Open `src/learn_clojure/hello.clj`.
 6. Load the file: **Calva: Load/Evaluate Current File and its Requires**
-   (`Ctrl+Alt+C Enter`).
+   (`Ctrl+Option+C Enter` on macOS, `Ctrl+Alt+C Enter` elsewhere).
 7. Put the cursor inside `(greet "Clojure")` in the `comment` block and
-   evaluate it: **Calva: Evaluate Top Level Form** (`Alt+Enter`). The result
-   appears inline next to the form and in the REPL output window.
+   evaluate it: **Calva: Evaluate Top Level Form** (`Option+Enter` on macOS,
+   `Alt+Enter` elsewhere). The result appears inline next to the form and in
+   the REPL output window.
 
-Useful commands:
+Useful commands. On macOS, read `Alt` as `Option`; VS Code shows the key as
+`⌥`.
 
-| Action                          | Shortcut               |
-| ------------------------------- | ---------------------- |
-| Evaluate top-level form         | `Alt+Enter`            |
-| Evaluate current form           | `Ctrl+Enter`           |
-| Load current file               | `Ctrl+Alt+C Enter`     |
-| Switch REPL ns to current file  | `Ctrl+Alt+C Alt+N`     |
-| Clear inline results            | `Escape`               |
+| Action                          | macOS                          | Windows / Linux        |
+| ------------------------------- | ------------------------------ | ---------------------- |
+| Evaluate top-level form         | `Option+Enter`                 | `Alt+Enter`            |
+| Evaluate current form           | `Ctrl+Enter`                   | `Ctrl+Enter`           |
+| Load current file               | `Ctrl+Option+C Enter`          | `Ctrl+Alt+C Enter`     |
+| Switch REPL ns to current file  | `Ctrl+Option+C Option+N`       | `Ctrl+Alt+C Alt+N`     |
+| Clear inline results            | `Escape`                       | `Escape`               |
 
 Alternative: start the REPL yourself with `clojure -M:nrepl` and use
 **Calva: Connect to a Running REPL Server in the Project**. Calva reads the
