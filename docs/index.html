@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn Clojure through a small Metabase-style app</title>
+<link rel="stylesheet" href="assets/lesson.css">
+</head>
+<body>
+<main>
+<h1>Learn Clojure through a small Metabase-style app</h1>
+<p>A 12-week course. You build a small todo app with the libraries and patterns that the Metabase backend uses. Each lesson explains one idea, shows where Metabase uses it, and ends with tasks that you type by hand.</p>
+<p>The full plan, with all 12 weeks: <a href="https://github.com/brybacki/learn-clojure/blob/main/docs/plan.md">docs/plan.md</a>. The code: <a href="https://github.com/brybacki/learn-clojure">github.com/brybacki/learn-clojure</a>.</p>
+
+<h2>How to start</h2>
+<ol>
+<li>Clone the repo and open it in VS Code with Calva. The README says how to set up Java and the Clojure CLI.</li>
+<li>Start the REPL with <code>clojure -M:test:nrepl</code>.</li>
+<li>Do the lessons in order. Each lesson ends with a check: run <code>clojure -X:test :nses '[todo.w01-l2-test]'</code> with the lesson's test namespace.</li>
+</ol>
+
+<h2>Week 1: from the REPL to a running server</h2>
+<table>
+<tr><th>Lesson</th><th>Goal</th><th>Track</th></tr>
+<tr><td><a href="lessons/w01/l1-repl.html">w01-l1</a></td><td>Start a REPL and evaluate code from the editor</td><td>REPL</td></tr>
+<tr><td><a href="lessons/w01/l2-maps.html">w01-l2</a></td><td>Model a todo as a map</td><td>Clojure</td></tr>
+<tr><td><a href="lessons/w01/l3-handler.html">w01-l3</a></td><td>Write a Ring handler as a plain function</td><td>Libraries</td></tr>
+<tr><td><a href="lessons/w01/l4-jetty.html">w01-l4</a></td><td>Serve the handler with Jetty</td><td>Libraries, REPL</td></tr>
+<tr><td><a href="lessons/w01/l5-metabase-start.html">w01-l5</a></td><td>Find how Metabase starts Jetty</td><td>Metabase, REPL</td></tr>
+</table>
+
+<h2>Coming next</h2>
+<ul class="done-list">
+<li>Week 2: lists of todos and the first endpoints (sequences, threading macros, Compojure, JSON, <code>clojure.test</code>)</li>
+<li>Week 3: input data and its shape (destructuring, <code>nil</code>, Malli, clj-kondo)</li>
+<li>Weeks 4 to 12: middleware, next.jdbc and HoneySQL, Liquibase, Toucan 2, Methodical, settings, Integrant, Quartz, macros and the build</li>
+</ul>
+
+<p class="note">Every link to Metabase points at commit <code>c5ea8dd</code> of <code>metabase/metabase</code>, so the line numbers stay right when the code changes.</p>
+</main>
+</body>
+</html>

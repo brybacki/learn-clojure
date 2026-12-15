@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>w01-l2 · Model a todo as a map</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });
+</script>
+</head>
+<body>
+<main>
+<p class="crumbs"><a href="../../index.html">All lessons</a> › Week 1 › Lesson 2 of 5</p>
+<h1>Model a todo as a map</h1>
+<div class="meta"><span class="pill track">Clojure</span><span class="pill">about 20 minutes</span><span class="pill">check: <code>todo.w01-l2-test</code></span></div>
+
+<p class="goal">After this lesson you build a todo as a map, read its keys, and make changed copies of it. You know that the old map stays the same.</p>
+
+<h2 id="terms">Terms on this page</h2>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td><a href="#maps">map</a></td><td>A set of key and value pairs: <code>{:id 1, :title "Buy milk"}</code>. Clojure maps never change.</td></tr>
+<tr><td><a href="#keywords">keyword</a></td><td>A name that starts with a colon: <code>:title</code>. Used as map keys. A keyword is also a function that reads its key from a map.</td></tr>
+<tr><td><a href="#change">assoc, update, dissoc</a></td><td>Functions that return a new map with one key set, changed or removed.</td></tr>
+<tr><td><a href="#maps">nil</a></td><td>Clojure's <code>null</code>. Reading a key that is not in the map returns <code>nil</code>.</td></tr>
+<tr><td><a href="#change">persistent data structure</a></td><td>A collection where a "change" returns a new version and the old version stays valid. The two versions share most of their memory.</td></tr>
+</table>
+
+<h2 id="maps">The explanation</h2>
+<p>A Java developer models a todo as a class with fields, getters and setters. Clojure models it as a plain map:</p>
+<pre><code>{:id 1, :title "Buy milk", :done? false}</code></pre>
+<p>The commas are optional. Clojure treats them as spaces. The <code>?</code> in <code>:done?</code> is a habit for keys and functions that hold a yes or no value.</p>
+
+<h3 id="keywords">Three ways to read a key</h3>
+<p>All three return <code>"Buy milk"</code>. All three ran in the REPL on 2026-12-15.</p>
+<pre><code>(def t {:id 1, :title "Buy milk", :done? false})
+
+(get t :title)   ;; the general function
+(:title t)       ;; a keyword is a function of a map: the usual form
+(t :title)       ;; a map is a function of its keys</code></pre>
+<p>Reading a key that is missing returns <code>nil</code>, or the default that you pass to <code>get</code>:</p>
+<pre><code>(:due-date t)                 ;; => nil
+(get t :due-date "no date")   ;; => "no date"</code></pre>
+
+<div class="hint">A Clojure map is like <code>Map.of(...)</code>: you cannot change it. A keyword is like an interned enum constant that you never declare. <code>(:title t)</code> is like <code>t.get("title")</code>, but <code>(:title nil)</code> returns <code>nil</code> and does not throw a <code>NullPointerException</code>.</div>
+
+<h3 id="change">A change returns a new map</h3>
+<p><code>assoc</code> does not change <code>t</code>. It returns a new map with the key set. <code>t</code> keeps its old value:</p>
+<pre><code>(assoc t :done? true)   ;; => {:id 1, :title "Buy milk", :done? true}
+t                       ;; => {:id 1, :title "Buy milk", :done? false}</code></pre>
+
+<figure>
+<pre class="mermaid">
+flowchart LR
+  T["t = {:id 1, :title #quot;Buy milk#quot;, :done? false}"] -->|"(assoc t :done? true)"| T2["new map {:id 1, :title #quot;Buy milk#quot;, :done? true}"]
+  T --> V1["value 1"]
+  T --> V2["value #quot;Buy milk#quot;"]
+  T2 --> V1
+  T2 --> V2
+  T --> F["false"]
+  T2 --> TR["true"]
+</pre>
+<figcaption>Figure 1. <code>assoc</code> builds a new map. The values that did not change are shared, not copied. The old map <code>t</code> is still valid, so any code that holds it sees the same data as before.</figcaption>
+</figure>
+
+<p>Because no one can change a map, you can pass it to any function and to any thread. This is why Metabase passes plain maps almost everywhere: a query, a card, an HTTP request, a settings value.</p>
+
+<h2 id="metabase">In Metabase</h2>
+<p>Metabase stores a saved question (a card) in the app DB, and the code reads it as a plain map with keyword keys: <code>{:id 1, :name "Orders", :display :table, ...}</code>. Lesson w01-l3 shows that an HTTP request and response are maps too. Look at one response map now:</p>
+<ul>
+<li><a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/server/routes.clj#L57-L71"><code>src/metabase/server/routes.clj</code> lines 57–71</a>: <code>health-handler</code> returns <code>{:status 200, :body {:status "ok"}}</code>. The body is a map inside a map.</li>
+</ul>
+
+<h2 id="tasks">Tasks</h2>
+<p>Type every form in the REPL. Do not paste.</p>
+<ol class="tasks">
+<li><span class="kind">Type it</span>
+<p>Create the file <code>src/todo/todo.clj</code> with only the namespace form:</p>
+<pre><code>(ns todo.todo)</code></pre>
+<p>Load it with <code>Ctrl+Option+C Enter</code>. Then switch the REPL to it with <code>Ctrl+Option+C Option+N</code>.</p>
+<p class="expect">the REPL prompt changes to <code>clj꞉todo.todo꞉&gt;</code>.</p>
+</li>
+<li><span class="kind">Type it</span>
+<p>Add a comment block. Inside it, type <code>(def t {:id 1, :title "Buy milk", :done? false})</code> and evaluate it. Then read <code>:title</code> in the three ways that the section "Three ways to read a key" shows.</p>
+</li>
+<li><span class="kind">Type it</span>
+<p>Evaluate <code>(assoc t :done? true)</code>, then evaluate <code>t</code>.</p>
+<p class="expect"><code>{:id 1, :title "Buy milk", :done? true}</code>, then <code>{:id 1, :title "Buy milk", :done? false}</code>. The old map did not change.</p>
+</li>
+<li><span class="kind">Type it</span>
+<p>Evaluate these and say the result out loud before you press the key:</p>
+<pre><code>(update t :title clojure.string/upper-case)
+(dissoc t :done?)
+(keys t)
+(type t)</code></pre>
+<p class="expect"><code>{:id 1, :title "BUY MILK", :done? false}</code>, <code>{:id 1, :title "Buy milk"}</code>, <code>(:id :title :done?)</code>, <code>clojure.lang.PersistentArrayMap</code>.</p>
+</li>
+<li><span class="kind break">Break it</span>
+<p>Evaluate <code>(:title nil)</code>, then <code>("title" t)</code>.</p>
+<p class="expect"><code>nil</code> for the first. For the second: <code>ClassCastException: class java.lang.String cannot be cast to class clojure.lang.IFn</code>. A string is not a function. <code>IFn</code> is the Java interface of everything that you can call. Keywords and maps implement it.</p>
+</li>
+<li><span class="kind">Type it</span>
+<p>Above the comment block, write three functions. The check test calls them with these arguments:</p>
+<table>
+<tr><th>Call</th><th>Returns</th></tr>
+<tr><td><code>(new-todo 1 "Buy milk")</code></td><td><code>{:id 1, :title "Buy milk", :done? false}</code></td></tr>
+<tr><td><code>(complete todo)</code></td><td>the todo with <code>:done? true</code></td></tr>
+<tr><td><code>(rename todo "Buy oat milk")</code></td><td>the todo with the new <code>:title</code></td></tr>
+</table>
+<p>Evaluate each <code>defn</code>, and call it from the comment block.</p>
+</li>
+<li><span class="kind find">Find it</span>
+<p>In <code>~/ws/metabase</code>, search for <code>{:status 200</code> in <code>src/metabase/server/routes.clj</code>. Count the keys of each map that you find.</p>
+</li>
+</ol>
+
+<h2 id="check">Check</h2>
+<p>Run the check test from the terminal:</p>
+<pre><code>clojure -X:test :nses '[todo.w01-l2-test]'</code></pre>
+<p>Before task 1, the test fails with <code>Could not locate todo/todo__init.class, todo/todo.clj or todo/todo.cljc on classpath</code>. After task 6 it ends with <code>0 failures, 0 errors</code>.</p>
+<p>You can also run it in the REPL: open <code>test/todo/w01_l2_test.clj</code>, load it, and run <b>Calva: Run Tests for Current Namespace</b> (<code>Ctrl+Option+C T</code>).</p>
+
+<h2 id="recall">Recall</h2>
+<ol>
+<li>What does <code>(:due-date t)</code> return when the map has no <code>:due-date</code>?</li>
+<li>After <code>(assoc t :done? true)</code>, what is the value of <code>t</code>?</li>
+<li>Name two things in Clojure that you can call like a function, apart from functions.</li>
+</ol>
+
+<nav class="next"><a href="l1-repl.html">← w01-l1 Start a REPL</a><a href="l3-handler.html">w01-l3 A Ring handler →</a></nav>
+</main>
+</body>
+</html>

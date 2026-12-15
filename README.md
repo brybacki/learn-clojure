@@ -6,6 +6,25 @@ per file. Start with [src/learn_clojure/hello.clj](src/learn_clojure/hello.clj).
 How this project was set up, step by step and with Java analogies:
 [docs/setup.md](docs/setup.md).
 
+## Lessons
+
+This repo is also a 12-week course: build a small todo app with the libraries
+and patterns of the Metabase backend. The plan is in [docs/plan.md](docs/plan.md).
+The lesson pages start at [docs/index.html](docs/index.html); with GitHub Pages
+on, they are at <https://brybacki.github.io/learn-clojure/>.
+
+Each lesson has a check test in `test/todo/`. Run one lesson's check:
+
+```sh
+clojure -X:test :nses '[todo.w01-l2-test]'
+```
+
+Start the REPL with the tests on the classpath:
+
+```sh
+clojure -M:test:nrepl
+```
+
 ## Prerequisites
 
 This project uses the official Clojure CLI (`clojure`) with a `deps.edn` file.

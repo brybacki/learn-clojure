@@ -1,0 +1,90 @@
+/* Shared style for the lesson pages. Light and dark follow the system setting. */
+:root {
+  --bg: #fbfaf7;
+  --panel: #ffffff;
+  --ink: #1f2328;
+  --muted: #5b636e;
+  --line: #d8dde3;
+  --blue: #1f5fbf;
+  --blue-soft: #e8f0fc;
+  --amber: #9a6200;
+  --amber-soft: #fdf3e1;
+  --green: #1d7a46;
+  --green-soft: #e6f4ec;
+  --red: #b42318;
+  --red-soft: #fdecea;
+  --code-bg: #f3f4f6;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171a;
+    --panel: #1d2024;
+    --ink: #e6e8eb;
+    --muted: #9aa3ad;
+    --line: #343a41;
+    --blue: #79a8f2;
+    --blue-soft: #1d2a3d;
+    --amber: #e0a849;
+    --amber-soft: #352a17;
+    --green: #6cc493;
+    --green-soft: #17301f;
+    --red: #f08a80;
+    --red-soft: #3a1d1b;
+    --code-bg: #24282d;
+  }
+}
+* { box-sizing: border-box; }
+html { font-size: 17px; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 1rem/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+main { max-width: 860px; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
+a { color: var(--blue); }
+h1 { font-size: 1.9rem; line-height: 1.2; margin: .3rem 0 .6rem; }
+h2 { font-size: 1.3rem; margin: 2.4rem 0 .6rem; padding-top: .6rem; border-top: 1px solid var(--line); }
+h3 { font-size: 1.05rem; margin: 1.6rem 0 .4rem; }
+code, pre { font-family: var(--mono); font-size: .88rem; }
+code { background: var(--code-bg); padding: .08rem .3rem; border-radius: 4px; }
+pre { background: var(--code-bg); padding: .8rem 1rem; border-radius: 8px; overflow-x: auto; line-height: 1.45; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%; margin: .6rem 0 1rem; font-size: .93rem; }
+th, td { text-align: left; vertical-align: top; padding: .45rem .6rem; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; }
+
+.crumbs { font-size: .9rem; color: var(--muted); }
+.meta { display: flex; flex-wrap: wrap; gap: .4rem; margin: .2rem 0 1rem; }
+.pill { font-size: .8rem; padding: .1rem .55rem; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.pill.track { background: var(--blue-soft); color: var(--blue); border-color: transparent; }
+.goal { font-size: 1.1rem; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--blue); padding: .8rem 1rem; border-radius: 8px; }
+
+.hint { background: var(--amber-soft); border-radius: 8px; padding: .7rem 1rem; margin: 1rem 0; }
+.hint::before { content: "Java hint"; display: block; font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--amber); }
+.note { background: var(--blue-soft); border-radius: 8px; padding: .7rem 1rem; margin: 1rem 0; }
+
+figure { margin: 1.2rem 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; }
+figcaption { font-size: .88rem; color: var(--muted); margin-top: .6rem; }
+pre.mermaid { background: none; text-align: center; }
+
+ol.tasks { counter-reset: task; list-style: none; padding: 0; }
+ol.tasks > li { counter-increment: task; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: .8rem 1rem .6rem 3.2rem; margin: .8rem 0; position: relative; }
+ol.tasks > li::before { content: counter(task); position: absolute; left: .9rem; top: .75rem; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--blue); color: var(--panel); font-weight: 700; font-size: .85rem; display: grid; place-items: center; }
+.kind { font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.kind.break { color: var(--red); }
+.kind.find { color: var(--green); }
+.expect { border-left: 3px solid var(--green); background: var(--green-soft); padding: .4rem .8rem; border-radius: 0 6px 6px 0; margin: .5rem 0; font-size: .93rem; }
+.expect::before { content: "You see: "; font-weight: 700; color: var(--green); }
+
+.chain { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+.chain .col h4 { margin: 0 0 .5rem; font-size: .95rem; }
+.chain .box { border: 1px solid var(--line); border-radius: 8px; padding: .45rem .7rem; background: var(--bg); font-size: .88rem; }
+.chain .box b { font-family: var(--mono); font-size: .85rem; }
+.chain .box small { display: block; color: var(--muted); }
+.chain .arrow { text-align: center; color: var(--muted); line-height: 1.2; }
+.chain .box.hot { border-color: var(--blue); background: var(--blue-soft); }
+
+nav.next { display: flex; justify-content: space-between; margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.done-list li { margin: .25rem 0; }

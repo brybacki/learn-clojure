@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>w01-l1 · Start a REPL and evaluate code from the editor</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });
+</script>
+</head>
+<body>
+<main>
+<p class="crumbs"><a href="../../index.html">All lessons</a> › Week 1 › Lesson 1 of 5</p>
+<h1>Start a REPL and evaluate code from the editor</h1>
+<div class="meta"><span class="pill track">REPL</span><span class="pill">about 20 minutes</span><span class="pill">no check test</span></div>
+
+<p class="goal">After this lesson you start a REPL, connect Calva to it, and change a running function without a restart.</p>
+
+<h2 id="terms">Terms on this page</h2>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td><a href="#repl">REPL</a></td><td>Read, Eval, Print, Loop: a running JVM that reads Clojure forms, evaluates them and prints the result.</td></tr>
+<tr><td><a href="#repl">nREPL</a></td><td>A network server inside the JVM. The editor sends forms to it and gets the results back.</td></tr>
+<tr><td><a href="#form">form</a></td><td>One piece of Clojure code: <code>42</code>, <code>(greet "Ada")</code>, a whole <code>(defn ...)</code>.</td></tr>
+<tr><td><a href="#form">namespace</a></td><td>A named group of definitions, one per file. <code>learn-clojure.hello</code> lives in <code>src/learn_clojure/hello.clj</code>.</td></tr>
+<tr><td><a href="#comment">rich comment block</a></td><td>A <code>(comment ...)</code> form at the end of a file. Nothing in it runs when the file loads, so it holds examples to evaluate by hand.</td></tr>
+<tr><td><a href="#form">var</a></td><td>The named slot that <code>defn</code> creates. Calls look up the function in the var each time.</td></tr>
+</table>
+
+<h2 id="repl">The explanation</h2>
+<p>In Java, you change the code, compile, and start the program again. In Clojure, you start the program once and keep it running. The editor sends each changed function to the running JVM. The JVM compiles the function and replaces the old one. The next call uses the new code.</p>
+<p>The running JVM is the REPL. The editor talks to it through nREPL, a small network server inside the same JVM. Calva is the VS Code extension that sends the forms and shows the results next to the code.</p>
+
+<figure>
+<pre class="mermaid">
+flowchart LR
+  E["VS Code with Calva"] -->|"sends a form, for example (greet #quot;Ada#quot;)"| N["nREPL server (port in .nrepl-port)"]
+  N -->|"evaluates the form"| J["JVM with your namespaces loaded"]
+  J -->|"the result: #quot;Hello, Ada!#quot;"| N
+  N -->|"shows the result inline"| E
+</pre>
+<figcaption>Figure 1. One evaluation. The JVM keeps running between evaluations, so the state stays: loaded namespaces, defined functions, a started server.</figcaption>
+</figure>
+
+<div class="hint">The REPL is like JShell, but connected to your whole application with all its dependencies. Re-evaluating a <code>defn</code> is like HotSwap in a debugger, with no limits: you can add functions, change signatures and add namespaces.</div>
+
+<h3 id="form">Forms, namespaces and vars</h3>
+<p>A file is a sequence of forms. The first form, <code>(ns learn-clojure.hello ...)</code>, names the namespace. Each <code>(defn greet ...)</code> creates a var named <code>greet</code> in that namespace and puts the function in it. When you evaluate the <code>defn</code> again, the var gets the new function. Every caller that looks up <code>greet</code> gets the new one.</p>
+
+<h3 id="comment">The rich comment block</h3>
+<p>The <code>(comment ...)</code> form at the end of <code>hello.clj</code> returns <code>nil</code> and ignores its body. So the forms in it never run on load. You put the cursor on one of them and evaluate only that form. Metabase files use the same habit: many namespaces end with a <code>(comment ...)</code> block of examples.</p>
+
+<h2 id="metabase">In Metabase</h2>
+<p>Metabase developers work the same way. The dev alias in Metabase's <code>deps.edn</code> starts an nREPL server on port 50605 and then starts Metabase in the same JVM. You do this in lesson w01-l5. For now, look at the two places:</p>
+<ul>
+<li><a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/deps.edn#L360-L367"><code>deps.edn</code> lines 360–367</a>: the <code>:dev-start</code> alias runs <code>user/-main</code>.</li>
+<li><a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/dev/src/user.clj#L153-L194"><code>dev/src/user.clj</code> lines 153–194</a>: <code>-main</code> starts the nREPL server, writes <code>.nrepl-port</code> and calls <code>dev/start!</code>.</li>
+</ul>
+<p>The links open Metabase at commit <code>c5ea8dd</code>.</p>
+
+<h2 id="tasks">Tasks</h2>
+<p>Type every form. Do not paste. Your hands learn the keys only when they press them. The key names are for macOS; the README has the Windows and Linux keys.</p>
+<ol class="tasks">
+<li><span class="kind">Type it</span>
+<p>In a terminal, in <code>~/ws/learn-clojure</code>, start the REPL server:</p>
+<pre><code>clojure -M:test:nrepl</code></pre>
+<p class="expect">a line like <code>nREPL server started on port 52113 on host localhost</code>, and a new file <code>.nrepl-port</code> with the port.</p>
+</li>
+<li><span class="kind">Type it</span>
+<p>In VS Code, run <b>Calva: Connect to a Running REPL Server in the Project</b> (<code>Ctrl+Option+C Ctrl+Option+C</code>). Pick <code>deps.edn</code>. Calva reads the port from <code>.nrepl-port</code>.</p>
+<p class="expect">the Calva output window with <code>clj꞉user꞉&gt;</code>.</p>
+</li>
+<li><span class="kind">Type it</span>
+<p>Open <code>src/learn_clojure/hello.clj</code>. Load the file with <code>Ctrl+Option+C Enter</code>. Then put the cursor inside <code>(greet "Clojure")</code> in the comment block and press <code>Option+Enter</code>.</p>
+<p class="expect"><code>"Hello, Clojure!"</code> next to the form.</p>
+</li>
+<li><span class="kind">Type it</span>
+<p>Below <code>(greet "Clojure")</code>, type a new form and evaluate it:</p>
+<pre><code>(greet "your name")</code></pre>
+</li>
+<li><span class="kind">Type it</span>
+<p>Change the <code>greet</code> function: return <code>"Hi, "</code> instead of <code>"Hello, "</code>. Put the cursor in the <code>defn</code> and press <code>Option+Enter</code>. Then evaluate <code>(greet "Clojure")</code> again. Do not restart anything.</p>
+<p class="expect"><code>#'learn-clojure.hello/greet</code> after the <code>defn</code>, then <code>"Hi, Clojure!"</code>. The <code>#'</code> result is the var that <code>defn</code> changed.</p>
+</li>
+<li><span class="kind break">Break it</span>
+<p>Evaluate <code>(greet)</code>, with no argument.</p>
+<p class="expect"><code>ArityException: Wrong number of args (0) passed to: learn-clojure.hello/greet</code>. Arity is the number of arguments. Read the class name first: it tells you most of the story. (Run in the REPL on 2026-12-15.)</p>
+</li>
+<li><span class="kind">Type it</span>
+<p>In the REPL window, type these forms and read the output:</p>
+<pre><code>(clojure.repl/doc greet)
+(clojure.repl/source greet)
+(clojure.repl/dir learn-clojure.hello)</code></pre>
+<p class="expect">the docstring, the source of <code>greet</code>, and the names <code>-main</code> and <code>greet</code>.</p>
+</li>
+<li><span class="kind">From memory</span>
+<p>Close the file. Write the four keys from memory on paper: load the file, evaluate the top-level form, evaluate the current form, clear the inline results. Check them against the README.</p>
+</li>
+</ol>
+
+<h2 id="check">Check</h2>
+<p>This lesson has no test. You are done when you changed <code>greet</code> and saw the new result without a restart. Undo the change to <code>greet</code>, or keep it: later lessons do not use it.</p>
+
+<h2 id="recall">Recall</h2>
+<p>Answer these at the start of lesson w01-l2, without notes:</p>
+<ol>
+<li>Which file tells Calva the port of the nREPL server?</li>
+<li>What does <code>defn</code> return in the REPL, and what does it change?</li>
+<li>Why does the code in a <code>(comment ...)</code> block not run when the file loads?</li>
+</ol>
+
+<nav class="next"><a href="../../index.html">← All lessons</a><a href="l2-maps.html">w01-l2 Model a todo as a map →</a></nav>
+</main>
+</body>
+</html>

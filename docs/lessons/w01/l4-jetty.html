@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>w01-l4 · Serve the handler with Jetty</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });
+</script>
+</head>
+<body>
+<main>
+<p class="crumbs"><a href="../../index.html">All lessons</a> › Week 1 › Lesson 4 of 5</p>
+<h1>Serve the handler with Jetty</h1>
+<div class="meta"><span class="pill track">Libraries</span><span class="pill track">REPL</span><span class="pill">about 20 minutes</span><span class="pill">check: <code>todo.w01-l4-test</code></span></div>
+
+<p class="goal">After this lesson you start Jetty from the REPL, call your handler with curl, change the handler, and see the change without a restart.</p>
+
+<h2 id="terms">Terms on this page</h2>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td><a href="#jetty">Jetty</a></td><td>A Java web server. Metabase embeds it. Version 12.1 comes with <code>ring-jetty-adapter</code> 1.15.6.</td></tr>
+<tr><td><a href="#jetty"><code>run-jetty</code></a></td><td>The function in <code>ring.adapter.jetty</code> that starts a Jetty server for a Ring handler and returns the <code>org.eclipse.jetty.server.Server</code> object.</td></tr>
+<tr><td><a href="#join"><code>:join?</code></a></td><td>The option that says if <code>run-jetty</code> blocks the calling thread until the server stops.</td></tr>
+<tr><td><a href="#var">var, <code>#'handler</code></a></td><td><code>#'handler</code> is the var itself, not the function in it. Calling the var looks up the current function each time.</td></tr>
+<tr><td><a href="#atom">atom</a></td><td>A box for one value that can change. <code>reset!</code> puts a new value in, <code>@</code> reads it.</td></tr>
+<tr><td><a href="#atom"><code>defonce</code></a></td><td>Like <code>def</code>, but does nothing when the var already has a value. A reload of the file keeps the running server.</td></tr>
+</table>
+
+<h2 id="jetty">The explanation</h2>
+<p>The Jetty adapter connects your handler to real HTTP. For each request, Jetty reads the bytes, the adapter builds the request map, calls your handler and writes the response map back as bytes.</p>
+
+<figure>
+<pre class="mermaid">
+sequenceDiagram
+  participant C as curl
+  participant J as Jetty (port 3000)
+  participant A as ring.adapter.jetty
+  participant V as the var todo.handler/handler
+  participant F as the current handler function
+  C->>J: GET /api/health
+  J->>A: HTTP request
+  A->>V: call with the request map
+  V->>F: look up the function now, then call it
+  F-->>A: response map
+  A-->>J: status, headers, body
+  J-->>C: 200 {"status":"ok"}
+</pre>
+<figcaption>Figure 1. One request through the server. The var step is why a re-evaluated <code>defn</code> shows up at once (run in the REPL on 2026-12-15).</figcaption>
+</figure>
+
+<h3 id="join">Do not block the REPL</h3>
+<p>By default, <code>run-jetty</code> starts the server and then waits until the server stops. In the REPL, that blocks your session. Pass <code>{:join? false}</code>: <code>run-jetty</code> then returns the <code>Server</code> at once, and the server runs on its own threads.</p>
+<div class="hint"><code>:join? true</code> is like calling <code>server.start(); server.join();</code> in <code>main</code>. <code>:join? false</code> leaves out the <code>join()</code>.</div>
+
+<h3 id="var">Pass the var, not the function</h3>
+<p>If you pass <code>handler</code>, Jetty keeps the function object that the var holds right now. A later <code>defn</code> puts a new function in the var, but Jetty still holds the old one. If you pass <code>#'handler</code>, Jetty holds the var. Each request looks into the var and finds the newest function. The table shows a run with two servers on 2026-12-15:</p>
+<table>
+<tr><th></th><th>Server started with <code>#'handler</code></th><th>Server started with <code>handler</code></th></tr>
+<tr><td>before the change</td><td><code>{"status":"ok"}</code></td><td><code>{"status":"ok"}</code></td></tr>
+<tr><td>after a new <code>defn</code> that returns "good"</td><td><code>{"status":"good"}</code></td><td><code>{"status":"ok"}</code></td></tr>
+</table>
+<div class="hint">A var is like a <code>static volatile</code> field that holds a lambda. <code>handler</code> reads the field once and passes the lambda. <code>#'handler</code> passes the field, and the reader gets its value at each call.</div>
+
+<h3 id="atom">Keep the server in an atom</h3>
+<p>You need the <code>Server</code> object later to stop it. Keep it in an atom:</p>
+<pre><code>(defonce server (atom nil))
+
+(reset! server (jetty/run-jetty ...))   ;; store the Server
+(.stop @server)                         ;; read it and call the Java method stop()</code></pre>
+<div class="hint">An atom is like an <code>AtomicReference</code>. <code>(.stop x)</code> is the Java call <code>x.stop()</code>: Clojure calls Java methods with a dot in front of the name.</div>
+<p class="note">Metabase's own rules say: do not add new global state as a <code>defonce</code> atom; use the global system. That rule is for a large app with many components. In week 10 you replace this atom with a component. For now the atom keeps the lesson small.</p>
+
+<h2 id="metabase">In Metabase</h2>
+<ul>
+<li><a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/server/instance.clj#L13"><code>src/metabase/server/instance.clj</code> line 13</a>: Metabase requires <code>[ring.adapter.jetty :as ring-jetty]</code>, the same adapter.</li>
+<li><a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/server/instance.clj#L161-L194"><code>src/metabase/server/instance.clj</code> lines 161–194</a>: <code>start-web-server!</code>. Read the comment "we always start jetty w/ join=false". Metabase does not block either, because it runs its initialization after the server starts.</li>
+<li><a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/server/instance.clj#L62-L69"><code>src/metabase/server/instance.clj</code> lines 62–69</a>: Metabase keeps the running server in a component of the global system, not in an atom. <code>(instance)</code> returns it.</li>
+</ul>
+
+<h2 id="tasks">Tasks</h2>
+<ol class="tasks">
+<li><span class="kind">Type it</span>
+<p>Create <code>src/todo/server.clj</code>:</p>
+<pre><code>(ns todo.server
+  (:require
+   [ring.adapter.jetty :as jetty]
+   [todo.handler :as handler]))</code></pre>
+<p>Load it. If the REPL says it cannot find <code>ring/adapter/jetty</code>, restart the REPL once: the <code>deps.edn</code> of this repo added Ring after you started it.</p>
+</li>
+<li><span class="kind">Type it</span>
+<p>Write <code>(defonce server (atom nil))</code> and two functions. The check test calls them like this:</p>
+<table>
+<tr><th>Call</th><th>What it does</th></tr>
+<tr><td><code>(start! {:port 3000})</code></td><td>starts Jetty with <code>#'handler/handler</code> and <code>:join? false</code>, keeps the <code>Server</code> in the atom, returns it</td></tr>
+<tr><td><code>(stop!)</code></td><td>stops the server in the atom and puts <code>nil</code> back</td></tr>
+</table>
+<p>Tip: <code>(merge {:port 3000, :join? false} opts)</code> returns the defaults with the keys of <code>opts</code> on top. So a caller can pass another port.</p>
+</li>
+<li><span class="kind">Type it</span>
+<p>In the comment block, evaluate <code>(start! {:port 3000})</code>. In a terminal, run:</p>
+<pre><code>curl -i localhost:3000/api/health</code></pre>
+<p class="expect"><code>HTTP/1.1 200 OK</code>, the header <code>Content-Type: application/json</code> and the body <code>{"status":"ok"}</code>.</p>
+</li>
+<li><span class="kind">Type it</span>
+<p>In <code>handler.clj</code>, change the body to <code>"{\"status\":\"good\"}"</code> and evaluate the <code>defn</code>. Run curl again. Do not restart the server.</p>
+<p class="expect"><code>{"status":"good"}</code>. Change it back to <code>"ok"</code> after this task.</p>
+</li>
+<li><span class="kind break">Break it</span>
+<p>Evaluate <code>(start! {:port 3000})</code> a second time, while the first server runs.</p>
+<p class="expect"><code>IOException: Failed to bind to 0.0.0.0/0.0.0.0:3000</code>. The first server already uses the port. Your atom still holds the first server, because <code>reset!</code> runs only after <code>run-jetty</code> returns.</p>
+</li>
+<li><span class="kind break">Break it</span>
+<p>Evaluate <code>(stop!)</code>. Change <code>start!</code> to pass <code>handler/handler</code> without <code>#'</code>. Start the server, change the handler body, and run curl. Then put the <code>#'</code> back.</p>
+<p class="expect">the old body. Jetty holds the old function.</p>
+</li>
+<li><span class="kind">Type it</span>
+<p>Evaluate <code>(.getURI @server)</code> and <code>(class @server)</code>.</p>
+<p class="expect">a <code>java.net.URI</code> such as <code>http://127.0.0.1:3000/</code>, and <code>org.eclipse.jetty.server.Server</code>. It is a plain Java object; you call its methods from Clojure.</p>
+</li>
+</ol>
+
+<h2 id="check">Check</h2>
+<pre><code>clojure -X:test :nses '[todo.w01-l4-test]'</code></pre>
+<p>The test calls <code>(start! {:port 0})</code>. Port 0 asks the operating system for a free port, so the test works while your own server runs on 3000. Then it sends <code>GET /api/health</code> with Java's <code>HttpClient</code> and calls <code>(stop!)</code>.</p>
+<p>Run all three check tests of the week at once:</p>
+<pre><code>clojure -X:test</code></pre>
+<p class="expect"><code>Ran 6 tests containing 9 assertions. 0 failures, 0 errors.</code> (This is the result with a reference solution, run on 2026-12-15.)</p>
+
+<h2 id="recall">Recall</h2>
+<ol>
+<li>What happens in the REPL when you call <code>run-jetty</code> without <code>:join? false</code>?</li>
+<li>Why does the server show a changed handler at once when you pass <code>#'handler</code>?</li>
+<li>Which Java class does <code>run-jetty</code> return?</li>
+</ol>
+
+<nav class="next"><a href="l3-handler.html">← w01-l3 A Ring handler</a><a href="l5-metabase-start.html">w01-l5 How Metabase starts Jetty →</a></nav>
+</main>
+</body>
+</html>

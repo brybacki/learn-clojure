@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>w01-l5 · Find how Metabase starts Jetty</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body>
+<main>
+<p class="crumbs"><a href="../../index.html">All lessons</a> › Week 1 › Lesson 5 of 5</p>
+<h1>Find how Metabase starts Jetty</h1>
+<div class="meta"><span class="pill track">Metabase</span><span class="pill track">REPL</span><span class="pill">about 20 minutes, plus the first Metabase start</span><span class="pill">no check test</span></div>
+
+<p class="goal">After this lesson you follow the calls from Metabase's <code>main</code> function to the running Jetty server, and you ask the running server for its port from the Metabase REPL.</p>
+
+<h2 id="terms">Terms on this page</h2>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td><a href="#chain">entry point</a></td><td>The first function that runs: <code>metabase.core.bootstrap/-main</code> for the jar, <code>user/-main</code> for the dev REPL.</td></tr>
+<tr><td><a href="#chain">Ring handler</a></td><td>"handler (2)" in the Metabase glossary: the function that answers HTTP requests. <code>make-handler</code> builds the one that Jetty calls.</td></tr>
+<tr><td><a href="#chain">web server instance</a></td><td>The running Jetty <code>Server</code>. <code>metabase.server.instance/instance</code> returns it, or <code>nil</code> when no server runs.</td></tr>
+<tr><td><a href="#reexport"><code>p/import-vars</code></a></td><td>A Potemkin macro. It makes a var of one namespace visible under another namespace too. <code>metabase.server.core</code> uses it to show the module's public functions in one place.</td></tr>
+<tr><td><a href="#chain">app DB</a></td><td>Metabase's own database: cards, dashboards, users, settings. <code>init!</code> connects to it after Jetty starts.</td></tr>
+<tr><td><a href="#dev">dev REPL</a></td><td>A JVM that runs Metabase and an nREPL server together, started with the <code>:dev-start</code> alias.</td></tr>
+</table>
+
+<h2 id="chain">The explanation</h2>
+<p>Metabase does what you did in lesson w01-l4, with more steps. It builds a Ring handler, starts Jetty with <code>join</code> off, and only then connects to the app DB. Figure 1 shows the two ways in. Every box is one call, in call order. All of it is read from the code at commit <code>c5ea8dd</code>. You run the dev column yourself in task 3 and task 4.</p>
+
+<figure>
+<div class="chain">
+  <div class="col">
+    <h4>Entry point 1: <code>java -jar metabase.jar</code></h4>
+    <div class="box"><b>bootstrap/-main</b><small>sets up logging and the class loader · <a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/core/bootstrap.clj#L62-L74">bootstrap.clj:62</a></small></div>
+    <div class="arrow">↓</div>
+    <div class="box"><b>core/entrypoint</b><small>no command line arguments, so it starts normally · <a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/core/core.clj#L416-L425">core.clj:416</a></small></div>
+    <div class="arrow">↓</div>
+    <div class="box"><b>core/start-normally</b><small><a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/core/core.clj#L377-L394">core.clj:377</a></small></div>
+    <div class="arrow">↓</div>
+    <div class="box"><b>server/make-routes</b><small>joins <code>/api</code>, <code>/auth</code> and the OAuth routes into one handler · <a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/server/routes.clj#L105">routes.clj:105</a></small></div>
+    <div class="arrow">↓</div>
+    <div class="box"><b>server/make-handler</b><small>wraps the routes in middleware · <a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/server/handler.clj#L194-L200">handler.clj:194</a></small></div>
+    <div class="arrow">↓</div>
+    <div class="box hot"><b>server/start-web-server!</b><small><a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/server/instance.clj#L161-L194">instance.clj:161</a></small></div>
+    <div class="arrow">↓</div>
+    <div class="box hot"><b>instance/create-server</b><small>calls the adapter's <code>create-server</code> with <code>:async? true</code> · <a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/server/instance.clj#L107-L144">instance.clj:107</a></small></div>
+    <div class="arrow">↓</div>
+    <div class="box hot"><b>.start</b><small>the Jetty <code>Server</code> listens on port 3000</small></div>
+    <div class="arrow">↓</div>
+    <div class="box"><b>core/init!</b><small>connects to the app DB, runs migrations · <a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/core/core.clj#L359-L375">core.clj:359</a></small></div>
+    <div class="arrow">↓</div>
+    <div class="box"><b>.join</b><small>blocks the main thread while <code>MB_JETTY_JOIN</code> is on · <a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/core/core.clj#L390-L391">core.clj:390</a></small></div>
+  </div>
+  <div class="col">
+    <h4>Entry point 2: the dev REPL (<code>:dev-start</code>)</h4>
+    <div class="box"><b>user/-main</b><small>starts nREPL on port 50605 in a <code>future</code>, writes <code>.nrepl-port</code> · <a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/dev/src/user.clj#L161-L194">user.clj:161</a></small></div>
+    <div class="arrow">↓</div>
+    <div class="box"><b>dev/start!</b><small><a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/dev/src/dev.clj#L177-L184">dev.clj:177</a></small></div>
+    <div class="arrow">↓</div>
+    <div class="box"><b>test.server.handler/test-handler</b><small>calls <code>make-routes</code> and <code>make-handler</code> once, and keeps the handler in a <code>delay</code> · <a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/test/metabase/test/server/handler.clj#L11-L38">handler.clj:11</a></small></div>
+    <div class="arrow">↓</div>
+    <div class="box hot"><b>server/start-web-server!</b><small>entry point 1 calls this function too</small></div>
+    <div class="arrow">↓</div>
+    <div class="box hot"><b>instance/create-server</b></div>
+    <div class="arrow">↓</div>
+    <div class="box hot"><b>.start</b></div>
+    <div class="arrow">↓</div>
+    <div class="box"><b>core/init!</b><small>connects to the app DB and runs the migrations, as in entry point 1</small></div>
+    <div class="arrow">↓</div>
+    <div class="box"><b>(deref (promise))</b><small>keeps the main thread alive forever; you work through nREPL</small></div>
+  </div>
+</div>
+<figcaption>Figure 1. Two entry points, one column each, every call in order. The marked boxes are the steps that you wrote yourself in lesson w01-l4: build the server, start it, do not block.</figcaption>
+</figure>
+
+<div class="hint"><code>-main</code> is the Clojure name for <code>public static void main</code>. <code>(:gen-class)</code> in the <code>ns</code> form asks the compiler for a real Java class, so <code>java -jar</code> can call it. <code>requiring-resolve</code> loads a namespace by name at run time, like <code>Class.forName</code>. <code>-main</code> uses it to set up the class loader before any other code loads.</div>
+
+<h3 id="reexport">Why <code>server/start-web-server!</code> and not <code>instance/start-web-server!</code></h3>
+<p><code>core.clj</code> requires <code>[metabase.server.core :as server]</code>. The function lives in <code>metabase.server.instance</code>. <a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/server/core.clj#L21-L33"><code>metabase.server.core</code> lines 21–33</a> call <code>p/import-vars</code> to show <code>start-web-server!</code>, <code>make-handler</code> and <code>make-routes</code> under its own name. Other modules may use only <code>metabase.server.core</code>: it is the module's public API. Week 12 covers module boundaries.</p>
+<div class="hint">A Metabase module's <code>core</code> namespace is like a Java package's public facade class: other packages call the facade, not the internal classes.</div>
+
+<h3 id="dev">The dev handler differs</h3>
+<p>The jar builds its handler in <code>start-normally</code>. The dev REPL builds it in <code>test-handler</code>, the same handler that the backend tests use. In dev mode, <code>make-handler</code> also takes the middleware options as a var, so a change to the options shows without a restart. You know this trick from lesson w01-l4.</p>
+
+<h2 id="tasks">Tasks</h2>
+<ol class="tasks">
+<li><span class="kind find">Find it</span>
+<p>Open <a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/core/bootstrap.clj#L62-L74"><code>bootstrap.clj</code></a> in your editor, in <code>~/ws/metabase</code>. Follow the calls of entry point 1 with "Go to Definition" (<code>F12</code>) down to <code>start-web-server!</code>. Do not look at figure 1 while you do it.</p>
+</li>
+<li><span class="kind find">Find it</span>
+<p>In <code>instance.clj</code>, find the comment that says why Metabase starts Jetty with join off. Write the reason in one sentence in your own words.</p>
+</li>
+<li><span class="kind">Type it</span>
+<p>Start the Metabase backend with a dev REPL. With your usual script:</p>
+<pre><code>~/ws/scripts/mb_dev.sh -b</code></pre>
+<p>Or with the plain command from the Metabase docstring of <code>user/-main</code>:</p>
+<pre><code>clojure -M:dev:dev-start:drivers:drivers-dev:ee:ee-dev</code></pre>
+<p class="expect">the line <code>Starting Metabase cider repl on port 50605</code>, and later the log line <code>Launching Embedded Jetty Webserver with config:</code>. The first start takes a few minutes.</p>
+</li>
+<li><span class="kind">Type it</span>
+<p>Connect Calva to port 50605 (<b>Calva: Connect to a Running REPL Server</b>, pick the Metabase folder). Evaluate:</p>
+<pre><code>(metabase.server.instance/server-port)
+(class (metabase.server.instance/instance))</code></pre>
+<p class="expect"><code>3000</code> and <code>org.eclipse.jetty.server.Server</code>: the same class as your server in lesson w01-l4.</p>
+</li>
+<li><span class="kind">Type it</span>
+<p>In a terminal, call the endpoint that you built yourself in lesson w01-l3:</p>
+<pre><code>curl -i localhost:3000/api/health</code></pre>
+<p class="expect"><code>HTTP/1.1 200 OK</code> and <code>{"status":"ok"}</code>. Metabase's <code>health-handler</code> returned a map as the body; a JSON middleware turned it into this string. That is week 2.</p>
+</li>
+<li><span class="kind">Type it</span>
+<p>In the Metabase REPL, read the source of the function that started the server:</p>
+<pre><code>(clojure.repl/source metabase.server.instance/start-web-server!)</code></pre>
+</li>
+<li><span class="kind">Explain it</span>
+<p>Write a short note in <code>~/kb</code>: the two entry points, and the three calls that you also wrote in lesson w01-l4. Use your own words.</p>
+</li>
+</ol>
+
+<h2 id="check">Check</h2>
+<p>This lesson has no test. You are done when <code>(metabase.server.instance/server-port)</code> returned <code>3000</code> in your Metabase REPL, and you can draw figure 1, entry point 1, from memory.</p>
+
+<h2 id="recall">Recall</h2>
+<ol>
+<li>Which function is the entry point of <code>java -jar metabase.jar</code>?</li>
+<li>Why does Metabase start Jetty before <code>init!</code> and not after?</li>
+<li>What does <code>p/import-vars</code> do in <code>metabase.server.core</code>?</li>
+</ol>
+
+<h2 id="week">End of week 1</h2>
+<p>You can now start a REPL, model data as maps, write a Ring handler, and serve it with Jetty, the way Metabase does. Week 2 adds lists of todos, Compojure routes and JSON.</p>
+
+<nav class="next"><a href="l4-jetty.html">← w01-l4 Serve the handler with Jetty</a><a href="../../index.html">All lessons →</a></nav>
+</main>
+</body>
+</html>

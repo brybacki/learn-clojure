@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>w01-l3 · Write a Ring handler as a plain function</title>
+<link rel="stylesheet" href="../../assets/lesson.css">
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });
+</script>
+</head>
+<body>
+<main>
+<p class="crumbs"><a href="../../index.html">All lessons</a> › Week 1 › Lesson 3 of 5</p>
+<h1>Write a Ring handler as a plain function</h1>
+<div class="meta"><span class="pill track">Libraries</span><span class="pill">about 20 minutes</span><span class="pill">check: <code>todo.w01-l3-test</code></span></div>
+
+<p class="goal">After this lesson you write a Ring handler that answers <code>GET /api/health</code>, and you call it in the REPL with no server.</p>
+
+<h2 id="terms">Terms on this page</h2>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td><a href="#ring">Ring</a></td><td>The Clojure standard for HTTP. Metabase uses it. Ring says what a request and a response look like, as maps.</td></tr>
+<tr><td><a href="#request">request map</a></td><td>A map that describes one HTTP request: <code>:request-method</code>, <code>:uri</code>, <code>:headers</code>, <code>:body</code> and more.</td></tr>
+<tr><td><a href="#response">response map</a></td><td>A map with <code>:status</code>, <code>:headers</code> and <code>:body</code>.</td></tr>
+<tr><td><a href="#ring">handler</a></td><td>A function that takes a request map and returns a response map. The Metabase glossary calls this "handler (2), Ring handler"; "handler (1)" is a notification handler.</td></tr>
+<tr><td><a href="#case">case</a></td><td>Picks a branch by comparing one value with constants, like a Java <code>switch</code>.</td></tr>
+</table>
+
+<h2 id="ring">The explanation</h2>
+<p>Ring describes a web application as one function. The function gets the request as a map and returns the response as a map. No objects, no interfaces to implement. A server adapter sits between the network and the function. It turns the HTTP bytes into the request map, and it turns the response map back into bytes. Lesson w01-l4 uses the Jetty adapter.</p>
+
+<figure>
+<pre class="mermaid">
+flowchart LR
+  R["request map<br/>{:request-method :get<br/> :uri #quot;/api/health#quot;}"] -->|"(handler request)"| H["handler<br/>a plain function"]
+  H -->|"returns"| S["response map<br/>{:status 200<br/> :headers {#quot;Content-Type#quot; #quot;application/json#quot;}<br/> :body #quot;{...}#quot;, a JSON string}"]
+</pre>
+<figcaption>Figure 1. A Ring handler in this lesson. There is no server: you build the request map by hand and read the response map in the REPL.</figcaption>
+</figure>
+
+<div class="hint">A handler is a <code>Function&lt;Map, Map&gt;</code>. Compare it with a servlet: <code>service(req, resp)</code> writes into a response object. A Ring handler returns the response as a value. You test it by calling it and comparing maps.</div>
+
+<h3 id="request">The request map</h3>
+<p>The Ring spec lists every key of the request map: <a href="https://github.com/ring-clojure/ring/blob/master/SPEC.md">ring-clojure/ring SPEC.md</a>. For this lesson you need two: <code>:request-method</code> (a keyword, such as <code>:get</code>) and <code>:uri</code> (a string, such as <code>"/api/health"</code>).</p>
+
+<h3 id="response">The response map</h3>
+<p><code>:status</code> is the HTTP status as a number. <code>:headers</code> is a map from header name (a string) to value. <code>:body</code> is a string in this lesson. In week 2, a library turns a Clojure map into the JSON string for you.</p>
+
+<h3 id="case">Picking the answer with <code>case</code></h3>
+<pre><code>(case (:uri request)
+  "/api/health" {:status 200, ...}
+  {:status 404, ...})   ;; the last form, with no constant, is the default</code></pre>
+<div class="hint"><code>case</code> is like a <code>switch</code> expression with a <code>default</code> branch. It returns the value of the branch that matches. With no default and no match, it throws <code>IllegalArgumentException</code>.</div>
+
+<h2 id="metabase">In Metabase</h2>
+<ul>
+<li><a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/server/routes.clj#L57-L71"><code>src/metabase/server/routes.clj</code> lines 57–71</a>: <code>health-handler</code> answers <code>GET /api/health</code>. It returns <code>{:status 200, :body {:status "ok"}}</code> when the app DB answers, and status 503 when it does not.</li>
+<li>Look at the second arity: <code>([_request respond _raise] (respond (health-handler)))</code>. Metabase handlers are <em>asynchronous</em> Ring handlers. They take three arguments and call <code>respond</code> with the response map instead of returning it. The response map is the same.</li>
+<li><a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/api/macros.clj#L236-L237"><code>src/metabase/api/macros.clj</code> lines 236–237</a>: the Malli schema <code>::handler</code> says this in code: a function of a request, a respond function and a raise function.</li>
+<li><a href="https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/server/routes.clj#L123-L124"><code>src/metabase/server/routes.clj</code> lines 123–124</a>: the route <code>(GET "/api/health" [] health-handler)</code> connects the URL to the handler. That is Compojure, the topic of week 2.</li>
+</ul>
+
+<h2 id="tasks">Tasks</h2>
+<ol class="tasks">
+<li><span class="kind">Type it</span>
+<p>Create <code>src/todo/handler.clj</code> with <code>(ns todo.handler)</code>. Load it and switch the REPL to it.</p>
+</li>
+<li><span class="kind">Type it</span>
+<p>In a comment block, type a request map and keep it in a var:</p>
+<pre><code>(def health-request {:request-method :get, :uri "/api/health"})</code></pre>
+</li>
+<li><span class="kind">Type it</span>
+<p>Write the smallest handler first. It ignores the request:</p>
+<pre><code>(defn handler [request]
+  {:status 200, :body "ok"})</code></pre>
+<p>Call it: <code>(handler health-request)</code>.</p>
+<p class="expect"><code>{:status 200, :body "ok"}</code></p>
+</li>
+<li><span class="kind">Type it</span>
+<p>Change the handler: use <code>case</code> on <code>(:uri request)</code>. For <code>"/api/health"</code>, return status 200, the header <code>"Content-Type"</code> with <code>"application/json"</code>, and the body <code>"{\"status\":\"ok\"}"</code>. For every other URI, return status 404 with the body <code>"Not found"</code>.</p>
+<p class="expect">for <code>(handler health-request)</code>: <code>{:status 200, :headers {"Content-Type" "application/json"}, :body "{\"status\":\"ok\"}"}</code>. The <code>\"</code> is an escaped quote inside a string, as in Java.</p>
+</li>
+<li><span class="kind">Type it</span>
+<p>Call the handler with a map that you type in place, with a URI that does not exist:</p>
+<pre><code>(handler {:request-method :get, :uri "/no-such-page"})</code></pre>
+<p class="expect">a map with <code>:status 404</code>.</p>
+</li>
+<li><span class="kind break">Break it</span>
+<p>Remove the default branch of <code>case</code>, evaluate the <code>defn</code>, and call the handler with <code>"/no-such-page"</code>. Then put the default branch back.</p>
+<p class="expect"><code>IllegalArgumentException: No matching clause: /no-such-page</code>.</p>
+</li>
+<li><span class="kind find">Find it</span>
+<p>In Metabase, open <code>src/metabase/server/routes.clj</code> and find <code>livez-handler</code>. Write its response map from memory, then check.</p>
+</li>
+</ol>
+
+<h2 id="check">Check</h2>
+<pre><code>clojure -X:test :nses '[todo.w01-l3-test]'</code></pre>
+<p>The test calls <code>todo.handler/handler</code> with two request maps and checks the status, the <code>Content-Type</code> header and the body. It ends with <code>0 failures, 0 errors</code> when you are done.</p>
+
+<h2 id="recall">Recall</h2>
+<ol>
+<li>Which two keys of the request map does your handler use?</li>
+<li>What is the difference between your handler and Metabase's <code>health-handler</code> with three arguments?</li>
+<li>What does <code>case</code> do when no branch matches and there is no default?</li>
+</ol>
+
+<nav class="next"><a href="l2-maps.html">← w01-l2 Model a todo as a map</a><a href="l4-jetty.html">w01-l4 Serve the handler with Jetty →</a></nav>
+</main>
+</body>
+</html>

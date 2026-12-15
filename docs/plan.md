@@ -1,6 +1,7 @@
 # Learning plan: Clojure through a small Metabase-style app
 
-Status: draft, 2026-12-15. Nothing in this plan is built yet.
+Status: draft, 2026-12-15. Week 1 is built: five lesson pages in `docs/lessons/w01/` and three check tests
+in `test/todo/`.
 
 ## Goal
 
@@ -95,7 +96,7 @@ Metabase.
 | Lesson | Goal | Track | Tasks, in short |
 |---|---|---|---|
 | w03-l1 | Take maps apart with destructuring | Clojure | destructure a todo in `let` and in function arguments, use `:keys`, `:or` and `:as`; destructure a Ring request |
-| w03-l2 | Handle a missing value | Clojure | `if`, `when`, `cond`, `some->`; `nil` as false; return 404 when no todo has the id |
+| w03-l2 | Handle a missing value | Clojure | `if`, `when`, `cond`, `some->`; `if` treats `nil` as false; return 404 when no todo has the id |
 | w03-l3 | Describe a todo with a Malli schema | Libraries | write the `Todo` schema, check maps with `m/validate`, read `m/explain`, make the error readable with `me/humanize` |
 | w03-l4 | Check the body of `POST /api/todo` | Libraries | parse the JSON body, validate it with the schema, return 400 with the humanized error, add a test for a bad body |
 | w03-l5 | Run clj-kondo, read Malli in Metabase | Tooling, Metabase | run clj-kondo on this repo and fix one warning; in Metabase, read `mu/defn` and one schema in `metabase.lib.schema`; run `./bin/mage kondo` on one file |
@@ -143,19 +144,20 @@ so every lesson page is readable at `https://brybacki.github.io/learn-clojure/`.
 ```text
 learn-clojure/
   README.md               how to start, link to the Pages site
-  deps.edn                the todo app and the :dev, :test, :nrepl aliases
-  bb.edn                  small Babashka tasks, like mage: bb check w01-l3
+  deps.edn                the todo app, and the :test and :nrepl aliases
   src/learn_clojure/      the existing scratch namespaces
-  src/todo/               the todo app
-  test/todo/              the check tests, one per lesson
-  dev/user.clj            start! and stop! for the REPL
+  src/todo/               the todo app, written by me in the lessons
+  test/todo/              the check tests, one namespace per lesson: w01_l2_test.clj
   docs/
-    index.html            list of all lessons, with a done mark
+    index.html            list of all lessons
     plan.md               this file
-    lessons/w01/l1-repl.html
-    lessons/w01/l2-maps.html
-    assets/               CSS, diagrams as SVG or Mermaid
+    assets/lesson.css     the shared style of the lesson pages
+    lessons/w01/l1-repl.html ... l5-metabase-start.html
 ```
+
+Later weeks add `bb.edn` with small Babashka tasks, like mage (`bb check w02-l3`), and `dev/user.clj` for
+the reloaded workflow of week 10. The todo app stays in the root of this repo, in the `todo.*`
+namespaces.
 
 Branches and tags:
 
@@ -170,12 +172,12 @@ Branches and tags:
 
 ## Existing tutorials
 
-A search on 2026-12-15 found no free course in this exact shape. No course gives one cloned repo, lessons
+A search on 2026-12-15 found no free course in this exact shape. No course has one cloned repo, lessons
 with typed exercises, explainer pages and the stack of a large production app. No tutorial teaches
 Toucan 2 or Methodical; both have only reference docs. These resources cover parts of the plan, and
 lessons can link to them:
 
-| Resource | What it gives | Use it for |
+| Resource | What it has | Use it for |
 |---|---|---|
 | Kit workshop (ClojureStream), https://github.com/clojurestream/kit-workshop | a repo in 7 sections, one checkpoint branch per section; Integrant, Reitit, Malli, next.jdbc | the repo shape, week 10 |
 | clojure-doc.org Basic Web Development, https://clojure-doc.org/articles/tutorials/basic_web_development/ | Ring, Jetty, Compojure, next.jdbc, H2, deps.edn, Clojure 1.12 | weeks 1, 2 and 5 |
@@ -187,8 +189,34 @@ lessons can link to them:
 | Toucan 2 docs, https://cljdoc.org/d/io.github.camsaul/toucan2 | the guides for models and before/after methods | week 7 |
 | Methodical README, https://github.com/camsaul/methodical | the reference for multimethods with `:before` and `:after` | week 8 |
 
+## Diagrams
+
+Week 1 uses Mermaid inside the HTML pages, loaded from a CDN at a fixed version (11.4.1), and plain
+HTML boxes for call chains. This needs no build step, so GitHub Pages can serve the `docs/` folder as it is.
+
+For the architecture of the todo app, which grows every week, two tools fit:
+
+| Tool | What it is | Cost for this repo |
+|---|---|---|
+| LikeC4, https://likec4.dev | architecture as code in the C4 model: one model file, many views (system, containers, components); `npx likec4 build` makes a static site | Node.js, and a GitHub Actions workflow that builds the site and deploys it to Pages (the template repo https://github.com/likec4/template has one) |
+| Excalidraw, https://excalidraw.com | hand-drawn diagrams; the `.excalidraw` file is JSON, and you export an SVG for the page | no build; you draw by hand, so the diagram does not follow the code |
+
+Proposal: add LikeC4 in week 4, when the app has middleware, and grow one model with one new view per
+week. The model file is a task too: drawing the app's parts by hand trains the same memory as typing the
+code. Keep Mermaid for the small figures inside the lessons.
+
+## Side quests
+
+Optional lessons, outside the 12-week path:
+
+- **Understand Anything.** A Claude Code plugin that scans a codebase and builds an interactive
+  knowledge graph of its files, functions and dependencies (https://github.com/Egonex-AI/Understand-Anything;
+  web sources name more than one GitHub owner, so check the real repo before installing). Try it on the
+  todo app after week 6 and on one Metabase module, such as `metabase.server`. Compare its graph with your
+  own LikeC4 model and with the call chain of lesson w01-l5. Reviews say that it struggles with very large
+  codebases, so do not run it on the whole Metabase repo first.
+
 ## Open questions
 
 - Editor: Calva in VS Code (as in this repo now), or IntelliJ with Cursive, which Metabase also supports?
 - Should the tutor prepare each week on its own every Monday (a scheduled task), or only when I ask?
-- The todo app in the root of this repo, or in its own folder with its own `deps.edn`?
