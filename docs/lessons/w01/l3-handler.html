@@ -7,7 +7,18 @@
 <link rel="stylesheet" href="../../assets/lesson.css">
 <script type="module">
   import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs";
-  mermaid.initialize({ startOnLoad: true, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: "base",
+    themeVariables: dark
+      ? { background: "#073642", primaryColor: "#0b3f4c", primaryBorderColor: "#2aa198", primaryTextColor: "#eee8d5",
+          lineColor: "#93a1a1", textColor: "#c5cfcf", actorBkg: "#0b3f4c", actorBorder: "#2aa198", actorTextColor: "#eee8d5",
+          signalColor: "#93a1a1", signalTextColor: "#c5cfcf", edgeLabelBackground: "#073642", fontFamily: "system-ui, sans-serif" }
+      : { background: "#fffbf0", primaryColor: "#eee8d5", primaryBorderColor: "#2aa198", primaryTextColor: "#073642",
+          lineColor: "#657b83", textColor: "#2c444b", actorBkg: "#eee8d5", actorBorder: "#2aa198", actorTextColor: "#073642",
+          signalColor: "#657b83", signalTextColor: "#2c444b", edgeLabelBackground: "#fffbf0", fontFamily: "system-ui, sans-serif" }
+  });
 </script>
 </head>
 <body>
