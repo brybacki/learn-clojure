@@ -87,7 +87,7 @@ Metabase.
 |---|---|---|---|
 | w02-l1 | Work with a list of todos | Clojure | a vector of todo maps; `map`, `filter`, `remove`, `reduce`; count the open todos; see that `map` returns a lazy sequence |
 | w02-l2 | Read and write threading macros | Clojure | rewrite w02-l1 with `->` and `->>`; use `macroexpand` to see the nested form |
-| w02-l3 | Route requests with Compojure and return JSON | Libraries | `GET /api/todo` and `GET /api/todo/:id`; encode the body with Cheshire; call both with curl |
+| w02-l3 | Route requests with Compojure and return JSON | Libraries | `GET /api/todo` and `GET /api/todo/:id`; encode the body with Cheshire; call both with curl; write one todo as JSON and as EDN (`pr-str`), read both back, and see which one keeps the keywords |
 | w02-l4 | Test a handler with `clojure.test` | REPL, tooling | `deftest`, `is`, `testing`; build requests with `ring-mock`; run one test and one namespace from the REPL |
 | w02-l5 | Read a Metabase endpoint and its test | Metabase, tooling | find one `defendpoint` for `GET`, call it with curl on the dev server, run its test with `./bin/test-agent` |
 
@@ -110,15 +110,68 @@ From week 4 the lessons get larger: Learn, Build and Explore, as in the 12-week 
 | 1 | data literals, maps, keywords, functions, namespaces | Ring and Jetty: `GET /api/health` | `metabase.core.bootstrap`, `metabase.server.instance` | nREPL, Calva, `comment` blocks, `require :reload` |
 | 2 | sequences, `map`, `filter`, `reduce`, threading macros | Compojure routes, JSON with Cheshire: `GET /api/todo` | `metabase.api.macros` (`defendpoint`), `metabase.util.json` | `clojure.test`, run one test from the REPL |
 | 3 | destructuring, `let`, `if`, `when`, `cond`, `nil` | Malli: check the body of `POST /api/todo` | `metabase.util.malli.defn` (`mu/defn`), `metabase.lib.schema` | clj-kondo in the editor, `.clj-kondo/config.edn` |
-| 4 | higher-order functions, closures | Ring middleware: request log, errors as 400 or 404 | `metabase.server.middleware.*` | `tools.logging`, log4j2, `metabase.util.log` |
-| 5 | atoms, immutability, state | next.jdbc and HoneySQL 2 on H2: store the todos | `metabase.app-db` | inspect the H2 database from the REPL, `tap>` |
-| 6 | EDN, resources, Java interop | Liquibase: create the `todo` table with a changeset | `resources/migrations`, the `app-db-migrations` skill | Babashka and mage: `./bin/mage -h`, `new-migration` |
+| 4 | higher-order functions, closures, atoms | Ring middleware: request log, a request counter in an atom, errors as 400 or 404 | `metabase.server.middleware.*` | `tools.logging`, log4j2, `metabase.util.log` |
+| 5 | EDN: the data notation, tagged literals, `clojure.edn`; code as data | HoneySQL 2 and next.jdbc on H2: a query is an EDN map, store the todos | `lock-databases!` in `metabase.warehouses.db`, `mi/transform-edn`, `sql.qp/->honeysql` | inspect the H2 database from the REPL, `tap>` |
+| 6 | EDN files as resources (`io/resource`, readers for tags), Java interop | Liquibase: create the `todo` table with a changeset | `resources/migrations`, the `app-db-migrations` skill | Babashka and mage: `./bin/mage -h`, `new-migration` |
 | 7 | protocols, multimethods | Toucan 2: `:model/Todo`, hooks for defaults | `t2/select` on `:model/Card`, the `backend-model-rules` skill | query the Metabase app DB from its REPL |
 | 8 | hierarchies, `:before` and `:after` methods | Methodical: export the list as CSV or JSON | the driver hierarchy, notification channels | `macroexpand`, clj-kondo hooks for macros |
 | 9 | dynamic vars, `binding`, `delay` | settings from env vars with environ: `TODO_PAGE_SIZE` | `defsetting` in `metabase.settings` | `with-redefs` and `binding` in tests |
 | 10 | lifecycle, components, reload | Integrant: the server and the database become components | `metabase.global-system` (see `AGENTS.md`) | reloaded workflow with `tools.namespace`, `dev/src/user.clj` |
 | 11 | futures, concurrency, `java.time` | Quartzite: a job that marks overdue todos | `task/defjob` in `metabase.task.impl` | Hawk, `./bin/test-agent`, `^:parallel` tests, `mt/with-temp` |
 | 12 | macros: write a small `defendpoint` | modules and the build: an uberjar | `.clj-kondo/config/modules/config.edn`, `bin/build` | `mage kondo-ratchets`, `fix-modules-config`, `project-tests` |
+
+### Week 5 in detail: EDN and SQL as data
+
+EDN (extensible data notation, https://github.com/edn-format/edn) is the text format of Clojure data:
+maps, vectors, sets, keywords, strings, numbers, and tagged values such as `#inst` and `#uuid`. A
+`.clj` file is Clojure code written in EDN syntax. `deps.edn`, `bb.edn` and the clj-kondo config are
+plain EDN data. HoneySQL takes this idea to SQL: a query is a Clojure map, and `honey.sql/format` turns
+the map into a SQL string and its parameters. You build the query with `assoc` and `update`, as you built
+the todo map in lesson w01-l2.
+
+The values below come from a run with HoneySQL 2.7.1437, the version that Metabase uses, on 2026-12-16.
+
+**Learn: EDN in the REPL.**
+
+- Write a todo with a set of tags and a date, and print it with `pr-str`:
+  `{:id 1, :title "Buy milk", :done? false, :tags #{:home :shop}, :due #inst "2026-12-20T10:00:00.000-00:00"}`.
+  `clojure.edn/read-string` reads that string back into a map that is `=` to the first one.
+- Write the same todo as JSON with Cheshire and read it back. Cheshire returns
+  `{"id" 1, "title" "Buy milk", "done?" false, "tags" ["home" "shop"], "due" "2026-12-20T10:00:00Z"}`:
+  the keys are strings, the set is a vector, and the date is a string.
+- `clojure.edn/read-string` reads data only. It reads `(+ 1 2)` as a list and does not run it. It throws
+  `No dispatch macro for: =` on `#=(+ 1 2)`, which `clojure.core/read-string` can evaluate. So programs read
+  files and request bodies with `clojure.edn`, not with `clojure.core/read-string`.
+- A tag needs a reader function. `#inst` and `#uuid` work by default. `(edn/read-string "#t \"2026-12-20\"")`
+  throws `No reader function for tag t` until you pass `{:readers {'t ...}}`.
+
+**Build: the todo table with HoneySQL and next.jdbc.**
+
+- Write the queries as maps, and print each one with `sql/format` before you run it:
+  `(sql/format {:select [:id :title] :from [:todo] :where [:= :done false] :order-by [[:id :desc]]})`
+  returns `["SELECT id, title FROM todo WHERE done = FALSE ORDER BY id DESC"]`.
+- Run the queries on H2 with `next.jdbc/execute!`. Each row comes back as a map.
+- Add a filter only when the request has a `done` parameter: `(cond-> base-query done? (assoc :where ...))`.
+  HoneySQL passes numbers and strings as parameters (`?`), so a value in the request cannot change the SQL.
+
+**Explore: EDN and HoneySQL in Metabase.**
+
+- `lock-databases!` in `metabase.warehouses.db` (https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/warehouses/db.clj#L30-L39) passes
+  `{:select [:id] :from [...] :where [:in :id %] :for [:update]}` to `t2/query`. For the ids 1, 2 and 3,
+  `sql/format` returns `["SELECT id FROM metabase_database WHERE id IN (?, ?, ?) FOR UPDATE" 1 2 3]`.
+- `sql.qp/->honeysql` (https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/driver/sql/query_processor.clj#L322-L326) is a multimethod. It turns
+  each MBQL clause of a question into a HoneySQL form, per driver. `format-honeysql`
+  (https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/driver/sql/query_processor/format.clj#L43) then turns the HoneySQL form into the SQL that
+  the warehouse runs. MBQL is data too, so a question goes from data to data to a SQL string.
+- `mi/transform-edn` (https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/models/interface.clj#L272-L278) stores Clojure data in an app DB column
+  as an EDN string: `pr-str` on write, `edn/read-string` on read. The docstring says why: EDN keeps keywords
+  and sets, and JSON does not.
+- `load-supported-db-versions` in `metabase.app-db.setup` (https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/app_db/setup.clj#L146-L152) reads
+  `resources/metabase/app_db/supported-db-versions.edn`, a map of the oldest app DB versions that Metabase
+  supports.
+- The Clojure reader loads `resources/data_readers.clj` (https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/resources/data_readers.clj) at startup, so `.clj` code can use the `#t` tag.
+  `clojure.edn` does not use that file, so a custom migration passes the reader itself:
+  `(edn/read {:readers {'t u.date/parse}} ...)` (https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/app_db/custom_migrations.clj#L1102).
 
 ### Metabase links for the lessons
 
@@ -130,6 +183,9 @@ All links use commit `c5ea8dd` of `metabase/metabase`, so they keep working:
 - Middleware: https://github.com/metabase/metabase/tree/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/server/middleware
 - `mu/defn`: https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/util/malli/defn.clj
 - Migrations: https://github.com/metabase/metabase/tree/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/resources/migrations
+- HoneySQL query in app DB code: https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/warehouses/db.clj#L30-L39
+- MBQL to HoneySQL: https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/driver/sql/query_processor.clj#L322-L326
+- EDN in an app DB column: https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/models/interface.clj#L272-L278
 - `defsetting`: https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/settings/models/setting.clj
 - Global system: https://github.com/metabase/metabase/tree/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/global_system
 - `defjob`: https://github.com/metabase/metabase/blob/c5ea8ddad66adfe2b4615facf101fa3bb68a3e47/src/metabase/task/impl.clj
@@ -180,6 +236,8 @@ lessons can link to them:
 | Resource | What it has | Use it for |
 |---|---|---|
 | Kit workshop (ClojureStream), https://github.com/clojurestream/kit-workshop | a repo in 7 sections, one checkpoint branch per section; Integrant, Reitit, Malli, next.jdbc | the repo shape, week 10 |
+| EDN spec, https://github.com/edn-format/edn | the short definition of the format, with every built-in type and tag | week 5 |
+| HoneySQL docs, https://cljdoc.org/d/com.github.seancorfield/honeysql | the clause reference and how `format` works | week 5 |
 | clojure-doc.org Basic Web Development, https://clojure-doc.org/articles/tutorials/basic_web_development/ | Ring, Jetty, Compojure, next.jdbc, H2, deps.edn, Clojure 1.12 | weeks 1, 2 and 5 |
 | Practicalli Clojure Web Services, https://practical.li/clojure-web-services | explainer pages for Ring, Compojure, next.jdbc, HoneySQL; a rewrite is planned | background reading |
 | Sean Corfield's usermanager-example, https://github.com/seancorfield/usermanager-example | a small, maintained Ring and next.jdbc app | a second example to read |
